@@ -6,6 +6,7 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -31,7 +32,7 @@ public class BankClient {
         this.retryCount = retryCount;
     }
 
-    public boolean deposit(String transferId, String toAccount, long amount) {
+    public DepositResult deposit(String transferId, String toAccount, long amount) {
         for (int i = 0; i <= retryCount; i++) {
             try {
                 restClient.post()
@@ -39,13 +40,17 @@ public class BankClient {
                         .body(Map.of("transferId", transferId, "toAccount", toAccount, "amount", amount))
                         .retrieve()
                         .toBodilessEntity();
-                return true;
+                return DepositResult.SUCCESS;
             } catch (ResourceAccessException e) {
                 // 타임아웃이면 다시 보낸다
+            } catch (HttpClientErrorException e) {
+                // 은행이 거절(4xx)로 응답했다. 입금되지 않은 것이 확실하다
+                return DepositResult.REJECTED;
             } catch (RestClientException e) {
-                return false;
+                // 응답이 오지 않았거나 해석할 수 없다. 입금 여부를 알 수 없다
+                return DepositResult.UNKNOWN;
             }
         }
-        return false;
+        return DepositResult.UNKNOWN;
     }
 }

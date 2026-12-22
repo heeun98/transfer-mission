@@ -6,7 +6,6 @@ import mission.transfer.application.TransferRequest;
 import mission.transfer.application.TransferService;
 import mission.transfer.domain.Account;
 import mission.transfer.domain.Transfer;
-import mission.transfer.domain.TransferStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,10 +31,11 @@ public class TransferController {
     @PostMapping("/transfers")
     public ResponseEntity<Transfer> transfer(@RequestBody TransferRequest request) {
         Transfer transfer = transferService.transfer(request);
-        if (transfer.getStatus() == TransferStatus.FAILED) {
-            return ResponseEntity.internalServerError().body(transfer);
-        }
-        return ResponseEntity.ok(transfer);
+        return switch (transfer.getStatus()) {
+            case FAILED -> ResponseEntity.internalServerError().body(transfer);
+            case PENDING -> ResponseEntity.accepted().body(transfer);
+            default -> ResponseEntity.ok(transfer);
+        };
     }
 
     @GetMapping("/transfers/{transferId}")

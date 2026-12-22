@@ -48,6 +48,10 @@ public class Transfer {
         this.status = TransferStatus.FAILED;
     }
 
+    public void pend() {
+        this.status = TransferStatus.PENDING;
+    }
+
     public Long getId() {
         return id;
     }

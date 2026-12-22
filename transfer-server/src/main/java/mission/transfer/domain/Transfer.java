@@ -8,6 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import java.time.LocalDateTime;
 
+// 이체 이력 테이블
 @Entity
 public class Transfer {
 

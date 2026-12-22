@@ -38,6 +38,20 @@ DB를 처음 상태로 되돌릴 때 (`schema.sql`을 고친 뒤에도 필요합
 docker compose down -v
 ```
 
+이미 로컬에 MySQL이 떠 있어 3306 포트가 충돌하면, `compose.override.yaml`을 만들어 호스트 포트만 바꿉니다. 송금 서버는 `SPRING_DATASOURCE_URL`로 바뀐 포트에 맞춰 띄웁니다.
+
+```yaml
+# compose.override.yaml (커밋하지 않습니다)
+services:
+  mysql:
+    ports: !override
+      - "13306:3306"
+```
+
+```bash
+SPRING_DATASOURCE_URL=jdbc:mysql://localhost:13306/transfer ./gradlew :transfer-server:bootRun
+```
+
 ## 송금 서버 API (8080)
 
 고객 계좌 `A-1`에 100만 원이 들어 있습니다.

@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.Map;
 import mission.transfer.application.TransferRequest;
 import mission.transfer.application.TransferService;
-import mission.transfer.domain.Account;
 import mission.transfer.domain.Transfer;
+import mission.transfer.domain.TransferStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,27 +24,33 @@ public class TransferController {
     }
 
     @GetMapping("/accounts/{accountNo}")
-    public Account account(@PathVariable String accountNo) {
-        return transferService.getAccount(accountNo);
+    public AccountResponse account(@PathVariable String accountNo) {
+        return AccountResponse.from(transferService.getAccount(accountNo));
     }
 
     @PostMapping("/transfers")
-    public ResponseEntity<Transfer> transfer(@RequestBody TransferRequest request) {
+    public ResponseEntity<TransferResponse> transfer(@RequestBody TransferRequest request) {
         Transfer transfer = transferService.transfer(request);
-        return switch (transfer.getStatus()) {
-            case FAILED -> ResponseEntity.internalServerError().body(transfer);
-            case PENDING -> ResponseEntity.accepted().body(transfer);
-            default -> ResponseEntity.ok(transfer);
-        };
+        return httpStatusOf(transfer.getStatus()).body(TransferResponse.from(transfer));
     }
 
     @GetMapping("/transfers/{transferId}")
-    public List<Transfer> transfers(@PathVariable String transferId) {
-        return transferService.getTransfers(transferId);
+    public List<TransferResponse> transfers(@PathVariable String transferId) {
+        return transferService.getTransfers(transferId).stream()
+                .map(TransferResponse::from)
+                .toList();
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
         return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+    }
+
+    private ResponseEntity.BodyBuilder httpStatusOf(TransferStatus status) {
+        return switch (status) {
+            case FAILED -> ResponseEntity.internalServerError();
+            case PENDING -> ResponseEntity.accepted();
+            default -> ResponseEntity.ok();
+        };
     }
 }

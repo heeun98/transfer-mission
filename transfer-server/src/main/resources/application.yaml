@@ -17,4 +17,3 @@ spring:
 bank:
   url: http://localhost:8081
   read-timeout: 2s
-  retry-count: 0

@@ -14,17 +14,6 @@ public class Account {
     protected Account() {
     }
 
-    public void withdraw(long amount) {
-        if (balance < amount) {
-            throw new IllegalArgumentException("잔액이 부족합니다.");
-        }
-        balance -= amount;
-    }
-
-    public void deposit(long amount) {
-        balance += amount;
-    }
-
     public String getAccountNo() {
         return accountNo;
     }

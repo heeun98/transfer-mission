@@ -48,9 +48,9 @@ public class TransferController {
 
     private ResponseEntity.BodyBuilder httpStatusOf(TransferStatus status) {
         return switch (status) {
+            case COMPLETED -> ResponseEntity.ok();
             case FAILED -> ResponseEntity.internalServerError();
-            case PENDING -> ResponseEntity.accepted();
-            default -> ResponseEntity.ok();
+            case PENDING, DEPOSITING -> ResponseEntity.accepted();
         };
     }
 }

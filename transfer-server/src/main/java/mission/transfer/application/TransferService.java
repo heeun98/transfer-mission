@@ -7,6 +7,7 @@ import mission.transfer.domain.Transfer;
 import mission.transfer.domain.TransferRepository;
 import mission.transfer.infra.BankClient;
 import mission.transfer.infra.DepositResult;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -30,12 +31,18 @@ public class TransferService {
     }
 
     public Transfer transfer(TransferRequest request) {
-        Transfer transfer = transferProcessor.withdrawAndSave(request);
+        Transfer prepared;
+        try {
+            prepared = transferProcessor.withdrawAndSave(request);
+        } catch (DataIntegrityViolationException e) {
+            // 같은 이체 번호가 이미 있다. 새로 처리하지 않고 기존 이체의 현재 상태를 돌려준다
+            return existingTransfer(request);
+        }
 
         DepositResult result = bankClient.deposit(
                 request.transferId(), request.toAccount(), request.amount());
 
-        return transferProcessor.applyDepositResult(transfer.getId(), result);
+        return transferProcessor.applyDepositResult(prepared.getId(), result);
     }
 
     public Account getAccount(String accountNo) {
@@ -45,5 +52,17 @@ public class TransferService {
 
     public List<Transfer> getTransfers(String transferId) {
         return transferRepository.findByTransferId(transferId);
+    }
+
+    private Transfer existingTransfer(TransferRequest request) {
+        Transfer existing = transferRepository.findFirstByTransferId(request.transferId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "중복된 이체 번호인데 기존 이체가 없습니다: " + request.transferId()));
+        if (existing.getAmount() != request.amount()
+                || !existing.getFromAccount().equals(request.fromAccount())
+                || !existing.getToAccount().equals(request.toAccount())) {
+            throw new IllegalArgumentException("같은 이체 번호로 내용이 다른 요청입니다.");
+        }
+        return existing;
     }
 }

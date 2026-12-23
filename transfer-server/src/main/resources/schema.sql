@@ -10,5 +10,6 @@ CREATE TABLE IF NOT EXISTS transfer (
     to_account   VARCHAR(50) NOT NULL,
     amount       BIGINT      NOT NULL,
     status       VARCHAR(20) NOT NULL,
-    created_at   DATETIME(6) NOT NULL
+    created_at   DATETIME(6) NOT NULL,
+    UNIQUE KEY uk_transfer_transfer_id (transfer_id)
 );

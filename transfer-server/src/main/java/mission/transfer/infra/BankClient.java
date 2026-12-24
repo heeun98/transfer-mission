@@ -2,7 +2,9 @@ package mission.transfer.infra;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -43,6 +45,20 @@ public class BankClient {
             // 타임아웃·연결 실패 등 입금 여부를 알 수 없다.
             // 은행은 같은 이체 번호도 걸러주지 않으므로(비멱등) 다시 보내지 않는다 — 이중 입금 위험
             return DepositResult.UNKNOWN;
+        }
+    }
+
+    // 이체 번호로 처리 완료된 입금이 있는지 조회한다.
+    // 조회가 실패하면 empty — 입금 여부를 모르는 것이므로 호출자는 판단을 보류해야 한다
+    public Optional<Boolean> findDeposited(String transferId) {
+        try {
+            List<?> deposits = restClient.get()
+                    .uri("/bank/deposits?transferId={transferId}", transferId)
+                    .retrieve()
+                    .body(List.class);
+            return Optional.of(deposits != null && !deposits.isEmpty());
+        } catch (RestClientException e) {
+            return Optional.empty();
         }
     }
 }

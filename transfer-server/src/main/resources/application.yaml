@@ -20,7 +20,7 @@ bank:
 
 transfer:
   # 미확정(PENDING·DEPOSITING) 이체를 확정해도 되는 최소 경과 시간.
-  # 요청 도달 상한 3초(connect 1 + read 2) + 은행 처리 보장 10초 + 여유 2초
-  confirm-after: 15s
+  # 요청 도달 상한 3초(connect 1 + read 2) + 은행 최악 처리 5초(전제) + 여유 2초
+  confirm-after: 10s
   # 확인 작업 실행 주기
   check-period: 10s

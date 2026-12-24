@@ -39,12 +39,14 @@ public class TransferChecker {
 
     @Scheduled(fixedDelayString = "${transfer.check-period}")
     public void check() {
-        // confirm-after(15초) = 요청이 은행에 도달할 수 있는 상한 3초(connect 1 + read 2)
-        //                      + 은행 처리 보장 10초 + 여유 2초.
-        // 이 시간이 지난 뒤의 조회 0건만 "영원히 없음"으로 믿을 수 있다
+        // confirm-after(10초) = 요청이 은행에 도달할 수 있는 상한 3초(connect 1 + read 2)
+        //                      + 은행 최악 처리 5초(전제) + 여유 2초.
+        // 이 시간이 지난 뒤의 조회 0건만 "영원히 없음"으로 믿을 수 있다.
+        // 은행이 5초를 넘겨 처리하는 날이 오면 이 전제부터 다시 세워야 한다
         LocalDateTime cutoff = LocalDateTime.now().minus(confirmAfter);
         List<Transfer> targets =
                 transferRepository.findByStatusInAndCreatedAtBefore(TransferProcessor.UNFINISHED, cutoff);
+
         for (Transfer transfer : targets) {
             try {
                 resolve(transfer);

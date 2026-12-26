@@ -35,8 +35,8 @@ public class TransferService {
         try {
             prepared = transferProcessor.withdrawAndSave(request);
         } catch (DataIntegrityViolationException e) {
-            // 같은 이체 번호가 이미 있다. 새로 처리하지 않고 기존 이체의 현재 상태를 돌려준다
-            return existingTransfer(request);
+            // 유니크 충돌은 두 종류다. 어느 쪽인지는 요청의 이체 번호로 가린다
+            return handleDuplicate(request);
         }
 
         DepositResult result = bankClient.deposit(
@@ -54,10 +54,13 @@ public class TransferService {
         return transferRepository.findByTransferId(transferId);
     }
 
-    private Transfer existingTransfer(TransferRequest request) {
-        Transfer existing = transferRepository.findFirstByTransferId(request.transferId())
-                .orElseThrow(() -> new IllegalStateException(
-                        "중복된 이체 번호인데 기존 이체가 없습니다: " + request.transferId()));
+    private Transfer handleDuplicate(TransferRequest request) {
+        // 같은 이체 번호가 있다 → 같은 요청의 재전송(3단계). 기존 이체의 현재 상태를 멱등하게 돌려준다
+        Transfer existing = transferRepository.findFirstByTransferId(request.transferId()).orElse(null);
+        if (existing == null) {
+            // 이체 번호는 처음 본다 → 의도 키(active_flag) 충돌 = 따닥(5단계). 거절한다
+            throw new DuplicateIntentException("같은 내용의 이체가 이미 접수되어 처리 중입니다.");
+        }
         if (existing.getAmount() != request.amount()
                 || !existing.getFromAccount().equals(request.fromAccount())
                 || !existing.getToAccount().equals(request.toAccount())) {

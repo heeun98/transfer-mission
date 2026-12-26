@@ -2,10 +2,12 @@ package mission.transfer.api;
 
 import java.util.List;
 import java.util.Map;
+import mission.transfer.application.DuplicateIntentException;
 import mission.transfer.application.TransferRequest;
 import mission.transfer.application.TransferService;
 import mission.transfer.domain.Transfer;
 import mission.transfer.domain.TransferStatus;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,6 +46,11 @@ public class TransferController {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
         return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+    }
+
+    @ExceptionHandler(DuplicateIntentException.class)
+    public ResponseEntity<Map<String, String>> conflict(DuplicateIntentException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
     }
 
     private ResponseEntity.BodyBuilder httpStatusOf(TransferStatus status) {

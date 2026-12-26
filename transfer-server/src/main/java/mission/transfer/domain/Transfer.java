@@ -29,6 +29,7 @@ public class Transfer {
     private long amount;
 
     @Enumerated(EnumType.STRING)
+
     private TransferStatus status;
 
     private LocalDateTime createdAt;
@@ -53,8 +54,7 @@ public class Transfer {
         this.status = TransferStatus.FAILED;
     }
 
-    public void
-    pend() {
+    public void pend() {
         this.status = TransferStatus.PENDING;
     }
 

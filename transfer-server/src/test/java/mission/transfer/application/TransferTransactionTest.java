@@ -14,6 +14,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -21,6 +23,7 @@ import org.testcontainers.mysql.MySQLContainer;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @Testcontainers
@@ -48,6 +51,16 @@ class TransferTransactionTest {
     void reset() {
         jdbc.update("DELETE FROM transfer");
         jdbc.update("UPDATE account SET balance = 1000000 WHERE account_no = 'A-1'");
+    }
+
+    @Test
+    @Transactional
+    void 기존_트랜잭션에서_송금을_호출하면_처리_전에_거부한다() {
+        assertThrows(IllegalTransactionStateException.class, () -> service.transfer(request));
+
+        verifyNoInteractions(bank);
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM transfer", Integer.class));
+        assertEquals(1000000L, jdbc.queryForObject("SELECT balance FROM account WHERE account_no = 'A-1'", Long.class));
     }
 
     @ParameterizedTest

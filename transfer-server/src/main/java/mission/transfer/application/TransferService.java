@@ -34,13 +34,20 @@ public class TransferService {
 
     @Transactional(propagation = Propagation.NEVER)
     public Transfer transfer(TransferRequest request) {
-        Transfer pending = transactions.execute(tx -> {
+        Transfer pending = withdrawAndCreateTransfer(request);
+        DepositResult result = bankClient.deposit(request.transferId(), request.toAccount(), request.amount());
+        return resolveTransfer(pending, result);
+    }
+
+    private Transfer withdrawAndCreateTransfer(TransferRequest request) {
+        return transactions.execute(tx -> {
             getAccount(request.fromAccount()).withdraw(request.amount());
             return transferRepository.save(new Transfer(
                     request.transferId(), request.fromAccount(), request.toAccount(), request.amount()));
         });
+    }
 
-        DepositResult result = bankClient.deposit(request.transferId(), request.toAccount(), request.amount());
+    private Transfer resolveTransfer(Transfer pending, DepositResult result) {
         if (result == DepositResult.UNKNOWN) {
             return pending;
         }

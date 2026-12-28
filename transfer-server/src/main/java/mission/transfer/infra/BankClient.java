@@ -6,6 +6,7 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -31,21 +32,26 @@ public class BankClient {
         this.retryCount = retryCount;
     }
 
-    public boolean deposit(String transferId, String toAccount, long amount) {
+    public enum DepositResult { SUCCESS, REJECTED, UNKNOWN }
+
+    public DepositResult deposit(String transferId, String toAccount, long amount) {
         for (int i = 0; i <= retryCount; i++) {
             try {
-                restClient.post()
+                var response = restClient.post()
                         .uri("/bank/deposits")
                         .body(Map.of("transferId", transferId, "toAccount", toAccount, "amount", amount))
                         .retrieve()
                         .toBodilessEntity();
-                return true;
+                return response.getStatusCode().is2xxSuccessful() ? DepositResult.SUCCESS : DepositResult.UNKNOWN;
+            } catch (HttpClientErrorException e) {
+                // 재시도 거절만으로 앞선 요청의 미입금을 확정할 수 없다.
+                return i == 0 && e.getStatusCode().value() == 422 ? DepositResult.REJECTED : DepositResult.UNKNOWN;
             } catch (ResourceAccessException e) {
                 // 타임아웃이면 다시 보낸다
             } catch (RestClientException e) {
-                return false;
+                return DepositResult.UNKNOWN;
             }
         }
-        return false;
+        return DepositResult.UNKNOWN;
     }
 }

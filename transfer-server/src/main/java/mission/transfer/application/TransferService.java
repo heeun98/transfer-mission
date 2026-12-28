@@ -6,6 +6,7 @@ import mission.transfer.domain.AccountRepository;
 import mission.transfer.domain.Transfer;
 import mission.transfer.domain.TransferRepository;
 import mission.transfer.infra.BankClient;
+import mission.transfer.infra.BankClient.DepositResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,11 +35,11 @@ public class TransferService {
         Transfer transfer = transferRepository.save(new Transfer(
                 request.transferId(), request.fromAccount(), request.toAccount(), request.amount()));
 
-        boolean deposited = bankClient.deposit(request.transferId(), request.toAccount(), request.amount());
+        DepositResult result = bankClient.deposit(request.transferId(), request.toAccount(), request.amount());
 
-        if (deposited) {
+        if (result == DepositResult.SUCCESS) {
             transfer.complete();
-        } else {
+        } else if (result == DepositResult.REJECTED) {
             account.deposit(request.amount());
             transfer.fail();
         }

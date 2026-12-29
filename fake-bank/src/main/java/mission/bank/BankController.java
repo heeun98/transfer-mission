@@ -2,6 +2,7 @@ package mission.bank;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,34 +16,48 @@ import org.springframework.web.bind.annotation.RestController;
 public class BankController {
 
     private final List<Deposit> deposits = new CopyOnWriteArrayList<>();
+    private final Map<String, BankTransferStatus> statuses = new ConcurrentHashMap<>();
     private BankMode mode = BankMode.NORMAL;
     private int remaining;
 
     @PostMapping("/bank/deposits")
     public ResponseEntity<Map<String, String>> deposit(@RequestBody Deposit deposit) throws InterruptedException {
+        // 요청을 받는 순간부터 "처리 중"이다. 응답과 무관하게 상태는 조회로 노출된다
+        statuses.put(deposit.transferId(), BankTransferStatus.PROCESSING);
         switch (nextMode()) {
-            case NORMAL -> deposits.add(deposit);
+            case NORMAL -> complete(deposit);
             case REJECT -> {
+                statuses.put(deposit.transferId(), BankTransferStatus.FAILED);
                 return ResponseEntity.unprocessableContent().body(Map.of("result", "REJECTED"));
             }
             case DEPOSIT_NO_RESPONSE -> {
-                deposits.add(deposit);
+                complete(deposit);
                 Thread.sleep(5000);
             }
             case NO_DEPOSIT_NO_RESPONSE -> {
                 Thread.sleep(5000);
+                statuses.put(deposit.transferId(), BankTransferStatus.FAILED);
                 return ResponseEntity.internalServerError().body(Map.of("result", "ERROR"));
             }
             case LATE_DEPOSIT -> {
                 Thread.sleep(5000);
-                deposits.add(deposit);
+                complete(deposit);
             }
             case SLOW -> {
                 Thread.sleep(1000);
-                deposits.add(deposit);
+                complete(deposit);
             }
         }
         return ResponseEntity.ok(Map.of("result", "DEPOSITED"));
+    }
+
+    // 이체 번호의 처리 상태 조회. 받은 적 없는 번호는 NOT_FOUND
+    @GetMapping("/bank/transfers/{transferId}")
+    public Map<String, Object> transferStatus(@PathVariable String transferId) {
+        return Map.of(
+                "transferId", transferId,
+                "status", statuses.getOrDefault(transferId, BankTransferStatus.NOT_FOUND)
+        );
     }
 
     @GetMapping("/bank/deposits")
@@ -68,6 +83,11 @@ public class BankController {
         mode = value;
         remaining = times;
         return Map.of("mode", mode, "times", times);
+    }
+
+    private void complete(Deposit deposit) {
+        deposits.add(deposit);
+        statuses.put(deposit.transferId(), BankTransferStatus.DONE);
     }
 
     private synchronized BankMode nextMode() {

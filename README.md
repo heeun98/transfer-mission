@@ -85,8 +85,23 @@ curl localhost:8080/transfers/t-1
 | API | 설명 |
 |---|---|
 | `POST /bank/deposits` | `transferId`, `toAccount`, `amount`를 받아 입금합니다. **같은 이체 번호가 와도 매번 새로 입금합니다.** |
+| `GET /bank/transfers/{transferId}` | 해당 번호의 **처리 상태**를 돌려줍니다. 같은 번호로 다시 요청했다면 마지막 요청 기준입니다. |
 | `GET /bank/deposits?transferId=` | 해당 번호로 지금까지 처리된 입금 목록입니다. 아직 처리 중인 요청은 나오지 않습니다. |
 | `GET /bank/accounts/{accountNo}` | 받은 금액 합계와 입금 건수입니다. |
+
+처리 상태의 뜻:
+
+| status | 뜻 |
+|---|---|
+| `NOT_FOUND` | 이 번호의 요청을 받은 적이 없습니다. |
+| `PROCESSING` | 요청을 받았고 처리 중입니다. 결과는 아직 정해지지 않았습니다. |
+| `DONE` | 입금이 완료됐습니다. |
+| `FAILED` | 요청을 받았지만 입금하지 않은 것으로 확정됐습니다(거절·내부 오류). |
+
+은행이 보장하는 것과 보장하지 않는 것:
+
+- 요청을 받는 순간 상태는 `PROCESSING`이 되고, 처리가 끝나면 `DONE` 또는 `FAILED`로 바뀝니다.
+- **처리 시간의 상한은 보장하지 않습니다.** `PROCESSING`이 얼마나 길어질지는 알 수 없습니다.
 
 은행의 동작은 `POST /bank/mode?value=&times=`로 바꿉니다. `times`는 적용할 횟수이고, 빼면 계속 적용됩니다.
 
@@ -99,4 +114,4 @@ curl localhost:8080/transfers/t-1
 | `LATE_DEPOSIT` | 5초 뒤에 입금하고 응답합니다. |
 | `SLOW` | 1초 뒤 입금하고 성공을 응답합니다. |
 
-송금 서버는 은행의 응답을 2초까지만 기다립니다.
+송금 서버는 은행의 응답을 2초까지만 기다립니다(연결 수립은 별도로 1초까지 — 한 호출의 전체 상한은 약 3초입니다).
